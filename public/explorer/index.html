@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>File Explorer</title>
+  <link rel="stylesheet" href="explorer.css" />
+</head>
+<body>
+
+<!-- Auth Modal -->
+<div class="modal-backdrop open" id="authModal">
+  <div class="modal">
+    <h3 id="authTitle">Sign In</h3>
+    <div class="field">
+      <label>Username</label>
+      <input type="text" id="authUsername" autocomplete="username" />
+    </div>
+    <div class="field">
+      <label>Password</label>
+      <input type="password" id="authPassword" autocomplete="current-password" />
+    </div>
+    <div class="modal-error" id="authError"></div>
+    <div class="modal-actions">
+      <button class="btn btn-primary" id="authSubmitBtn" onclick="submitAuth()">Sign In</button>
+    </div>
+    <div class="modal-switch" id="authSwitch">
+      No account? <a onclick="toggleAuthMode()">Register</a>
+    </div>
+  </div>
+</div>
+
+<!-- App Shell (hidden until logged in) -->
+<div id="appShell">
+
+<header>
+  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+  <h1>File Explorer</h1>
+  <span id="headerUser"></span>
+  <button id="logoutBtn" onclick="logout()">Sign out</button>
+</header>
+
+<div class="toolbar">
+  <input type="text" id="searchInput" placeholder="Search files…" oninput="renderAll()" />
+  <button class="btn btn-primary" onclick="openNewModal()">＋ New</button>
+  <button class="btn btn-secondary" onclick="openUploadModal()">⬆ Upload</button>
+  <button class="btn btn-secondary" onclick="loadFiles()">↻ Refresh</button>
+</div>
+
+<div class="container" id="container">
+  <div class="loading">Loading…</div>
+</div>
+
+<div class="status-bar" id="statusBar">Ready</div>
+
+<!-- New File Modal -->
+<div class="modal-backdrop" id="newModal">
+  <div class="modal">
+    <h3>New Document</h3>
+    <div class="field">
+      <label>Filename</label>
+      <input type="text" id="newFilename" placeholder="e.g. report.docx" />
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-secondary" onclick="closeNewModal()">Cancel</button>
+      <button class="btn btn-primary" id="newSubmitBtn" onclick="submitNew()">Open Editor</button>
+    </div>
+  </div>
+</div>
+
+<!-- Upload Modal -->
+<div class="modal-backdrop" id="uploadModal">
+  <div class="modal upload-modal">
+    <h3>Upload File</h3>
+
+    <div class="dropzone" id="dropzone" onclick="document.getElementById('uploadInput').click()">
+      <input type="file" id="uploadInput" accept=".docx,.doc,.xlsx,.xls,.pptx,.ppt,.odt,.ods,.odp,.pdf,.txt,.csv,.rtf" style="display:none" />
+      <div class="dropzone-idle" id="dropzoneIdle">
+        <svg class="dropzone-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+          <path d="M12 16V8m0 0-3 3m3-3 3 3"/>
+          <path d="M3 15a4 4 0 0 0 4 4h10a4 4 0 0 0 4-4 4 4 0 0 0-3-3.87A6 6 0 1 0 5.08 13"/>
+        </svg>
+        <p class="dropzone-text">Drop files here</p>
+        <p class="dropzone-hint">or <span>click to browse</span></p>
+      </div>
+      <div class="dropzone-selected" id="dropzoneSelected" style="display:none">
+        <svg class="dropzone-file-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+          <polyline points="14 2 14 8 20 8"/>
+        </svg>
+        <p class="dropzone-filename" id="dropzoneFilename"></p>
+        <p class="dropzone-filesize" id="dropzoneFilesize"></p>
+        <button class="dropzone-clear" onclick="clearUploadFile(event)">✕ Remove</button>
+      </div>
+    </div>
+
+    <div class="modal-error" id="uploadError"></div>
+
+    <div id="uploadProgress" style="display:none;margin-top:12px">
+      <div class="upload-progress-track">
+        <div id="uploadProgressBar" class="upload-progress-fill"></div>
+      </div>
+      <div id="uploadProgressLabel" class="upload-progress-label">0%</div>
+    </div>
+
+    <div class="modal-actions">
+      <button class="btn btn-secondary" onclick="closeUploadModal()">Cancel</button>
+      <button class="btn btn-primary" id="uploadSubmitBtn" onclick="submitUpload()">⬆ Upload</button>
+    </div>
+  </div>
+</div>
+<div class="modal-backdrop" id="permModal">
+  <div class="modal">
+    <h3 id="permModalTitle">File Permissions</h3>
+
+    <div class="perm-section-title">Current permissions</div>
+    <table class="perm-table" id="permTable">
+      <thead><tr><th>User</th><th>Read</th><th>Write</th></tr></thead>
+      <tbody id="permTableBody"></tbody>
+    </table>
+
+    <div class="perm-section-title">Add / update user</div>
+    <div class="field" style="margin-bottom:10px">
+      <label>Username</label>
+      <input type="text" id="permUsername" placeholder="Enter username" />
+    </div>
+    <div style="display:flex;gap:18px;margin-bottom:6px;font-size:0.875rem">
+      <label><input type="checkbox" id="permRead" checked /> Read</label>
+      <label><input type="checkbox" id="permWrite" /> Write</label>
+    </div>
+    <div class="modal-error" id="permError"></div>
+    <div class="modal-actions">
+      <button class="btn btn-secondary" onclick="closePermModal()">Close</button>
+      <button class="btn btn-primary" id="permSaveBtn" onclick="submitPermission()">Save</button>
+    </div>
+  </div>
+</div>
+
+</div><!-- /appShell -->
+
+<script src="explorer.js"></script>
+</body>
+</html>
